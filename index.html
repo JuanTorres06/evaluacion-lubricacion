@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>Panel de Verificación Operativa — Lubricación y Temperatura</title>
+<style>
+  :root{
+    --bg: #14181D;
+    --panel: #1D242B;
+    --panel-2: #232B33;
+    --line: #313C46;
+    --text: #EDEFF2;
+    --muted: #8A93A0;
+    --amber: #F2A93B;
+    --amber-dim: #7A5A22;
+    --teal: #3FC7B0;
+    --red: #E5595E;
+    --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, 'Roboto Mono', monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  }
+  *{ box-sizing: border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background: radial-gradient(1200px 600px at 50% -10%, #1B222A 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap{ max-width: 560px; margin: 0 auto; padding: 22px 18px 60px; }
+
+  /* ---------- Top dashboard strip ---------- */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 10px 4px 18px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 22px;
+  }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .brand-dot{ width:9px; height:9px; border-radius:50%; background: var(--teal); box-shadow: 0 0 8px var(--teal); }
+  .brand-text{ font-size: 11px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+  .clock{ font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 1px; }
+
+  h1{ font-size: 26px; line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .eyebrow{ font-size: 11.5px; letter-spacing: 2.2px; text-transform: uppercase; color: var(--amber); font-weight: 700; margin-bottom: 10px; }
+  .sub{ color: var(--muted); font-size: 14.5px; line-height: 1.5; margin: 0 0 8px; }
+
+  /* ---------- Cards ---------- */
+  .panel{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 22px;
+    margin-top: 18px;
+  }
+  .field{ margin-bottom: 16px; }
+  label{ display:block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 6px; }
+  input[type=text], input[type=date]{
+    width: 100%; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
+    color: var(--text); font-family: var(--sans); font-size: 15px; padding: 12px 12px;
+  }
+  input[type=text]:focus, input[type=date]:focus, textarea:focus{ outline: 2px solid var(--amber); outline-offset: 1px; border-color: var(--amber); }
+  textarea{
+    width: 100%; min-height: 90px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
+    color: var(--text); font-family: var(--sans); font-size: 14.5px; padding: 12px; resize: vertical;
+  }
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    width: 100%; padding: 15px 18px; border-radius: 10px; border: none;
+    font-family: var(--sans); font-size: 15px; font-weight: 700; letter-spacing: 0.3px;
+    cursor: pointer; transition: transform .08s ease, filter .15s ease;
+  }
+  .btn:active{ transform: scale(0.98); }
+  .btn-primary{ background: var(--amber); color: #201404; }
+  .btn-primary:hover{ filter: brightness(1.08); }
+  .btn-primary:disabled{ background: #4A4030; color: #7c7362; cursor: not-allowed; }
+  .btn-ghost{ background: transparent; border: 1px solid var(--line); color: var(--text); }
+  .btn-ghost:hover{ border-color: var(--amber); }
+  .btn-row{ display:flex; gap: 10px; margin-top: 16px; }
+  .btn-row .btn{ width: auto; flex: 1; }
+
+  /* ---------- Progress gauge ---------- */
+  .gauge-strip{ margin: 18px 0 8px; }
+  .gauge-meta{ display:flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .gauge-meta .q-count{ font-family: var(--mono); font-size: 13px; color: var(--muted); }
+  .gauge-meta .section-name{ font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--amber); font-weight: 700; }
+  .gauge-track{
+    position: relative; height: 10px; border-radius: 6px; background: var(--panel-2);
+    border: 1px solid var(--line); overflow: hidden;
+  }
+  .gauge-fill{
+    height: 100%; border-radius: 6px;
+    background: linear-gradient(90deg, #E5595E 0%, var(--amber) 55%, var(--teal) 100%);
+    transition: width .35s ease;
+  }
+  .gauge-ticks{ display:flex; justify-content: space-between; margin-top: 4px; }
+  .gauge-ticks span{ width:1px; height:5px; background: var(--line); }
+
+  /* ---------- Question ---------- */
+  .qtext{ font-size: 17px; line-height: 1.45; margin: 4px 0 18px; font-weight: 600; }
+  .opt{
+    display:flex; align-items:flex-start; gap: 12px; width: 100%; text-align:left;
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 13px 14px; margin-bottom: 10px; cursor: pointer; color: var(--text);
+    font-family: var(--sans); font-size: 14.5px; line-height: 1.4;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .opt:hover{ border-color: #4a5560; }
+  .opt.selected{ border-color: var(--amber); background: #2A2416; }
+  .opt-letter{
+    flex: 0 0 auto; width: 24px; height: 24px; border-radius: 6px; background: var(--panel);
+    border: 1px solid var(--line); display:flex; align-items:center; justify-content:center;
+    font-family: var(--mono); font-size: 12px; color: var(--muted); font-weight: 700;
+  }
+  .opt.selected .opt-letter{ background: var(--amber); color: #201404; border-color: var(--amber); }
+
+  /* ---------- Radio pills (autopercepción) ---------- */
+  .pill-row{ display:flex; gap: 8px; flex-wrap: wrap; }
+  .pill{
+    flex: 1; min-width: 100px; text-align:center; padding: 12px 10px; border-radius: 9px;
+    background: var(--panel-2); border: 1px solid var(--line); cursor:pointer; font-size: 13.5px; font-weight:600;
+  }
+  .pill.selected{ border-color: var(--teal); background: rgba(63,199,176,0.12); color: var(--teal); }
+
+  /* ---------- Estado de envío (sending / done / error) ---------- */
+  .status-wrap{ display:flex; flex-direction:column; align-items:center; text-align:center; margin-top: 60px; padding: 0 10px; }
+  .spinner{
+    width: 54px; height: 54px; border-radius: 50%;
+    border: 4px solid var(--panel-2); border-top-color: var(--amber);
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+  .status-icon{
+    width: 64px; height: 64px; border-radius: 50%; display:flex; align-items:center; justify-content:center;
+    font-size: 30px; font-weight: 800;
+  }
+  .status-icon.ok{ background: rgba(63,199,176,.15); color: var(--teal); border:2px solid var(--teal); }
+  .status-icon.err{ background: rgba(229,89,94,.15); color: var(--red); border:2px solid var(--red); }
+  .status-wrap h1{ text-align:center; }
+  .status-wrap .sub{ text-align:center; max-width: 340px; }
+
+  .hidden{ display:none !important; }
+  footer{ text-align:center; color: var(--muted); font-size: 11px; margin-top: 30px; letter-spacing: .4px; }
+
+  @media (prefers-reduced-motion: reduce){
+    .gauge-fill{ transition: none; }
+    .spinner{ animation-duration: 1.6s; }
+  }
+
+  @media print{
+    body{ background: white; color: #111; }
+    .btn, .btn-row, .topbar, footer{ display:none !important; }
+    .panel{ border: 1px solid #ccc; background:white; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div class="brand-text">Coordinación de Mantenimiento</div>
+    </div>
+    <div class="clock" id="clockNow"></div>
+  </div>
+
+  <!-- ============ PANTALLA: PORTADA ============ -->
+  <div id="screen-intro">
+    <div class="eyebrow">Panel de verificación operativa</div>
+    <h1>Lubricación y Temperatura</h1>
+    <p class="sub">Volvo B12 340 · Scania K310 · Mercedes Atego 813 · Isuzu NPR 4.5 · Isuzu NQR</p>
+
+    <div class="panel">
+      <div class="field">
+        <label for="opNombre">Nombre del operador</label>
+        <input type="text" id="opNombre" placeholder="Nombre completo">
+      </div>
+      <div class="field">
+        <label for="opCedula">Cédula</label>
+        <input type="text" id="opCedula" placeholder="Número de cédula">
+      </div>
+      <div class="field">
+        <label for="opVehiculo">Vehículo(s) que opera</label>
+        <input type="text" id="opVehiculo" placeholder="Ej: Scania K310">
+      </div>
+      <div class="field">
+        <label for="opFecha">Fecha</label>
+        <input type="date" id="opFecha">
+      </div>
+      <button class="btn btn-primary" id="btnStart">Iniciar evaluación →</button>
+    </div>
+    <p class="sub" style="margin-top:14px; font-size:12.5px;">16 preguntas con calificación automática sobre 100 puntos.</p>
+  </div>
+
+  <!-- ============ PANTALLA: AUTOPERCEPCIÓN ============ -->
+  <div id="screen-perc" class="hidden">
+    <div class="eyebrow">Antes de empezar</div>
+    <h1>Una pregunta rápida</h1>
+    <div class="panel">
+      <p class="qtext">¿Conoce las diferentes posiciones de fluidos (niveles) de la flota?</p>
+      <div class="pill-row" id="percPills">
+        <div class="pill" data-val="Sí">Sí</div>
+        <div class="pill" data-val="No">No</div>
+        <div class="pill" data-val="Tengo dudas">Tengo dudas</div>
+      </div>
+      <button class="btn btn-primary" id="btnPercNext" style="margin-top:20px;" disabled>Continuar →</button>
+    </div>
+  </div>
+
+  <!-- ============ PANTALLA: PREGUNTAS PUNTUABLES ============ -->
+  <div id="screen-quiz" class="hidden">
+    <div class="gauge-strip">
+      <div class="gauge-meta">
+        <span class="section-name" id="quizSection"></span>
+        <span class="q-count" id="quizCount"></span>
+      </div>
+      <div class="gauge-track"><div class="gauge-fill" id="quizFill" style="width:0%"></div></div>
+    </div>
+    <div class="panel">
+      <p class="qtext" id="quizQtext"></p>
+      <div id="quizOptions"></div>
+      <button class="btn btn-primary" id="btnQuizNext" disabled>Siguiente →</button>
+    </div>
+  </div>
+
+  <!-- ============ PANTALLA: ENVIANDO ============ -->
+  <div id="screen-sending" class="hidden">
+    <div class="status-wrap">
+      <div class="spinner"></div>
+      <h1 style="margin-top:22px;">Enviando evaluación…</h1>
+      <p class="sub">No cierres esta ventana ni apagues la pantalla.</p>
+    </div>
+  </div>
+
+  <!-- ============ PANTALLA: ENVIADO OK ============ -->
+  <div id="screen-done" class="hidden">
+    <div class="status-wrap">
+      <div class="status-icon ok">✓</div>
+      <h1 style="margin-top:18px;">Evaluación enviada</h1>
+      <p class="sub" id="doneMsg">Gracias. Tus respuestas fueron registradas correctamente.</p>
+      <p class="sub" style="font-size:12.5px; margin-top:18px;">Los resultados no se muestran aquí — tu coordinador los revisará directamente.</p>
+    </div>
+    <button class="btn btn-ghost" id="btnRestartOk" style="margin-top:26px;">Realizar otra evaluación</button>
+  </div>
+
+  <!-- ============ PANTALLA: ERROR DE ENVÍO ============ -->
+  <div id="screen-error" class="hidden">
+    <div class="status-wrap">
+      <div class="status-icon err">!</div>
+      <h1 style="margin-top:18px;">No se pudo enviar</h1>
+      <p class="sub">Verifica tu conexión a internet e intenta de nuevo. Tus respuestas no se han perdido.</p>
+    </div>
+    <button class="btn btn-primary" id="btnRetry" style="margin-top:22px;">Reintentar envío</button>
+  </div>
+
+  <footer>Programa de Capacitación · Sistema de Lubricación y Temperatura</footer>
+</div>
+
+<script>
+// ============================================================
+// DATOS
+// ============================================================
+const SCORED_SECTIONS = [
+  {
+    name: "Identificación y Ubicación de Puntos de Fluidos",
+    questions: [
+      {
+        text: "¿En qué momento del ciclo de operación debe verificarse los diferentes niveles de fluidos?",
+        options: [
+          "Únicamente al final del turno, ya que revisar los niveles con el motor frío en la mañana no refleja el consumo real del día.",
+          "Solo durante el mantenimiento programado en taller, porque la verificación diaria puede generar lecturas erróneas por dilatación térmica.",
+          "En la inspección preoperacional diaria, antes de iniciar el recorrido, con el motor preferiblemente frío o tras el tiempo de reposo.",
+          "Cada vez que se abastece de combustible o cambio de turno, sin importar el estado térmico del motor en ese momento."
+        ],
+        correct: 2
+      },
+      {
+        text: "¿Cómo realiza la inspección de fluidos?",
+        options: [
+          "Solo lo realizo por medio del tablero de instrumentos.",
+          "Lo realizo visualmente cada uno de los fluidos.",
+          "Cuando llego a operar el vehículo ya lo ha realizado el disponible de turno.",
+          "Esta labor la realiza el área de mantenimiento (técnico de la noche)."
+        ],
+        correct: 1
+      },
+      {
+        text: "¿Al realizar la inspección 360° sobre fuga de fluidos tiene en cuenta?",
+        options: [
+          "En la madrugada es muy difícil detectar las fugas.",
+          "Como no tengo linterna y está oscuro, no puedo realizar la labor.",
+          "Reviso el vehículo personalmente, si presenta humedad, goteo o fugas en los puntos críticos (motor, caja, transmisión, ruedas).",
+          "Esta labor la realiza el área de mantenimiento (técnico de la noche)."
+        ],
+        correct: 2
+      },
+      {
+        text: "Al detectar una mancha de fluidos reciente bajo el vehículo antes de salir a ruta, y el motor enciende con normalidad, ¿cuál es la acción correcta?",
+        options: [
+          "Sacar el vehículo a ruta y solo reportar si el nivel de aceite baja de forma perceptible durante el recorrido.",
+          "Hacer caso omiso y continuar la operación normal, dejando la revisión para el próximo mantenimiento programado.",
+          "Informar solo de palabra al supervisor, sin dejar constancia escrita hasta el cierre diario de novedades.",
+          "Registrar la novedad en bitácora con el mayor detalle posible y notificar antes de operar el vehículo, sin importar que el motor funcione bien."
+        ],
+        correct: 3
+      }
+    ]
+  },
+  {
+    name: "Conocimiento del Tablero de Instrumentos",
+    questions: [
+      {
+        text: "¿Cuántas veces durante el recorrido de la ruta mira el tablero de instrumentos?",
+        options: [
+          "Cada que me detengo en una estación.",
+          "En los semáforos en rojo y parada de estaciones.",
+          "Cada que tenga la oportunidad.",
+          "Solo cuando suena una alarma o un piloto encendido."
+        ],
+        correct: 1
+      },
+      {
+        text: "¿Al detectar una baja presión de aceite en las diferentes tipologías de cada vehículo, la acción correcta es?",
+        options: [
+          "Detenerse de forma segura, apagar el motor y reportar de inmediato, priorizando la integridad del motor.",
+          "Continuar hasta el paradero más cercano, considerando que interrumpir el servicio representa un riesgo mayor.",
+          "Aumentar brevemente las revoluciones, asumiendo que un mayor caudal de la bomba puede restablecer la presión.",
+          "Ignorar la alerta si no hay pérdida de potencia perceptible, tomando la potencia como el indicador más confiable."
+        ],
+        correct: 0
+      },
+      {
+        text: "¿Al detectar una alta temperatura en las diferentes tipologías de cada vehículo, la acción correcta es?",
+        options: [
+          "Detenerse y apagar el motor de inmediato en el carril donde se encuentre, y destapar el sistema de refrigeración apenas se detenga para acelerar el enfriamiento.",
+          "Mantener la velocidad, ya que reducir la exigencia del motor en ese momento puede generar una falla mecánica mayor por cambio brusco de carga.",
+          "Continuar hasta el siguiente paradero programado y reportar la novedad al final del turno, ya que el sistema está diseñado para tolerar picos breves de temperatura.",
+          "Reducir la exigencia del motor, buscar un lugar seguro para detenerse, apagar el motor y reportar de inmediato; no destapar el sistema de enfriamiento mientras esté caliente."
+        ],
+        correct: 3
+      },
+      {
+        text: "¿El proceso de maniobras de regulación de temperatura es?",
+        options: [
+          "Continuar operando mientras el vehículo no pierda potencia, ya que la pérdida de potencia es el indicador real de daño inminente.",
+          "Bajar la velocidad del vehículo (de 4ª a 3ª) y aumentar las revoluciones del motor, apoyarme en los diferentes sensores para la revisión de niveles, avisar a centro de control; si la temperatura no disminuye, detenerse y apagar el motor de inmediato.",
+          "Aumentar las revoluciones de motor, y continuar el recorrido si la temperatura no sigue subiendo.",
+          "Cambiar a una marcha más alta (3ª a 4ª) para reducir las revoluciones del motor y esperar a que la temperatura se estabilice en movimiento, avisar a centro de control."
+        ],
+        correct: 1
+      },
+      {
+        text: "¿Qué debe hacer el operador si el testigo de presión de aceite se enciende de forma continua en marcha?",
+        options: [
+          "Continuar el recorrido si el testigo se enciende solo en curvas o frenadas, ya que suele deberse a movimiento del aceite en el cárter o posiblemente una falla eléctrica.",
+          "Aumentar ligeramente las revoluciones del motor para verificar si la presión se estabiliza antes de decidir si se detiene.",
+          "Detener el vehículo de forma segura, apagar el motor y reportar de inmediato, sin continuar la ruta, incluso si el parpadeo del testigo no es constante.",
+          "Reportar el evento al finalizar el turno si el testigo se apaga por sí solo antes de completar el recorrido."
+        ],
+        correct: 2
+      },
+      {
+        text: "¿Qué combinación de datos hace que un reporte de bitácora sobre una alerta de temperatura o lubricación sea realmente útil para el diagnóstico en taller?",
+        options: [
+          "El nombre completo del operador, la placa del vehículo y la firma de un testigo del evento.",
+          "Únicamente el kilometraje exacto en el que sucedió el evento, ya que el área de mantenimiento puede reconstruir el resto con el historial del vehículo.",
+          "La descripción de qué tan grave pareció el evento de forma general.",
+          "Nombre del operador, hora, kilometraje y número del vehículo y lugar del evento; describir de forma detallada la novedad o falla aportando todos los datos y registros fotográficos posibles sobre el evento presentado."
+        ],
+        correct: 3
+      },
+      {
+        text: "¿Cuál es el protocolo correcto de comunicación a centro de control frente a una novedad técnica?",
+        options: [
+          "Enviar un mensaje de texto y esperar respuesta.",
+          "Realizar llamada telefónica al inspector de turno y contarle la novedad.",
+          "Enviar información precisa y con registro fotográfico correspondiente a la anomalía vía WhatsApp, junto con la decisión tomada o la falla presente, solicitando apoyo técnico.",
+          "Aviso de la novedad al inspector de turno en el intercambiador y espero respuesta."
+        ],
+        correct: 2
+      }
+    ]
+  },
+  {
+    name: "Rango de Temperatura de Trabajo",
+    questions: [
+      {
+        text: "¿Cuál es el rango normal de temperatura y presión de aceite del Volvo B12 340?",
+        options: ["70-80°C / 1-2 bar", "90-98°C / 2-3 bar", "194-208°F / 29-44 psi", "100-110°C / 3-4 bar"],
+        correct: 1
+      },
+      {
+        text: "¿Cuál es el rango normal de temperatura y presión de aceite del Scania K310?",
+        options: ["90-98°C / 1.5-3 bar", "194-208°F / 22-44 psi", "70-80°C / 1-2 bar", "100-110°C / 2-3 bar"],
+        correct: 0
+      },
+      {
+        text: "¿Cuál es el rango normal de temperatura y presión de aceite del Mercedes Atego 813?",
+        options: ["90-98°C / 2-3 bar", "80-90°C / 2-3 bar", "176-194°F / 29-44 psi", "100-110°C / 3-4 bar"],
+        correct: 1
+      },
+      {
+        text: "¿Cuál es el rango normal de temperatura y presión de aceite del Isuzu NPR 4.5?",
+        options: ["176-194°F / 29-44 psi", "70-80°C / 2-3 bar", "100-110°C / 2-3 bar", "80-90°C / 2-3 bar"],
+        correct: 3
+      },
+      {
+        text: "¿Cuál es el rango normal de temperatura y presión de aceite del Isuzu NQR?",
+        options: ["80-90°C / 2-3 bar", "90-98°C / 2-3 bar", "70-80°C / 1-2 bar", "176-194°F / 29-44 psi"],
+        correct: 0
+      }
+    ]
+  }
+];
+
+const CLASIFICACION = (score) => {
+  if (score >= 90) return { label: "Excelente", cls: "excelente" };
+  if (score >= 75) return { label: "Bueno", cls: "bueno" };
+  if (score >= 60) return { label: "Regular", cls: "regular" };
+  return { label: "Deficiente", cls: "deficiente" };
+};
+
+// Flatten scored questions with section labels
+const ALL_QUESTIONS = [];
+SCORED_SECTIONS.forEach(sec => {
+  sec.questions.forEach(q => ALL_QUESTIONS.push(Object.assign({}, q, { section: sec.name })));
+});
+const TOTAL_Q = ALL_QUESTIONS.length; // 16
+const PTS_PER_Q = 100 / TOTAL_Q;
+
+// ============================================================
+// ESTADO
+// ============================================================
+let state = {
+  operador: {}, percepcion: null,
+  quizIndex: 0, answers: new Array(TOTAL_Q).fill(null)
+};
+
+// ============================================================
+// UTIL
+// ============================================================
+function $(id){ return document.getElementById(id); }
+function show(id){ ["screen-intro","screen-perc","screen-quiz","screen-sending","screen-done","screen-error"].forEach(s => $(s).classList.toggle("hidden", s !== id)); window.scrollTo(0,0); }
+
+function tickClock(){
+  const now = new Date();
+  $("clockNow").textContent = now.toLocaleDateString('es-CO', { day:'2-digit', month:'short' }) + " · " + now.toLocaleTimeString('es-CO', { hour:'2-digit', minute:'2-digit' });
+}
+tickClock(); setInterval(tickClock, 30000);
+$("opFecha").value = new Date().toISOString().slice(0,10);
+
+// ============================================================
+// PANTALLA: INTRO
+// ============================================================
+$("btnStart").addEventListener("click", () => {
+  state.operador = {
+    nombre: $("opNombre").value.trim() || "Sin nombre",
+    cedula: $("opCedula").value.trim() || "—",
+    vehiculo: $("opVehiculo").value.trim() || "—",
+    fecha: $("opFecha").value || new Date().toISOString().slice(0,10)
+  };
+  show("screen-perc");
+});
+
+// ============================================================
+// PANTALLA: AUTOPERCEPCIÓN
+// ============================================================
+document.querySelectorAll("#percPills .pill").forEach(p => {
+  p.addEventListener("click", () => {
+    document.querySelectorAll("#percPills .pill").forEach(x => x.classList.remove("selected"));
+    p.classList.add("selected");
+    state.percepcion = p.dataset.val;
+    $("btnPercNext").disabled = false;
+  });
+});
+$("btnPercNext").addEventListener("click", () => { state.quizIndex = 0; renderQuiz(); show("screen-quiz"); });
+
+// ============================================================
+// PANTALLA: QUIZ PUNTUABLE
+// ============================================================
+function renderQuiz(){
+  const q = ALL_QUESTIONS[state.quizIndex];
+  $("quizSection").textContent = q.section;
+  $("quizCount").textContent = `Q ${String(state.quizIndex+1).padStart(2,'0')} / ${TOTAL_Q}`;
+  $("quizFill").style.width = ((state.quizIndex) / TOTAL_Q * 100) + "%";
+  $("quizQtext").textContent = q.text;
+
+  const opts = $("quizOptions");
+  opts.innerHTML = "";
+  const letters = ["A","B","C","D"];
+  q.options.forEach((opt, i) => {
+    const div = document.createElement("div");
+    div.className = "opt" + (state.answers[state.quizIndex] === i ? " selected" : "");
+    div.innerHTML = `<span class="opt-letter">${letters[i]}</span><span>${opt}</span>`;
+    div.addEventListener("click", () => {
+      state.answers[state.quizIndex] = i;
+      renderQuiz();
+    });
+    opts.appendChild(div);
+  });
+  $("btnQuizNext").disabled = state.answers[state.quizIndex] === null;
+  $("btnQuizNext").textContent = state.quizIndex === TOTAL_Q - 1 ? "Finalizar y ver resultado →" : "Siguiente →";
+}
+$("btnQuizNext").addEventListener("click", () => {
+  if (state.quizIndex < TOTAL_Q - 1){
+    state.quizIndex++;
+    renderQuiz();
+  } else {
+    show("screen-sending");
+    submitEvaluacion();
+  }
+});
+
+// ============================================================
+// RESULTADOS + ENVÍO (el operador NUNCA ve el puntaje)
+// ============================================================
+
+// ---- CONFIGURACIÓN DEL COORDINADOR ----
+// 1. Crea un Google Form con una pregunta de tipo "Respuesta corta" por cada
+//    campo de abajo (nombre, cedula, vehiculo, fecha, puntaje, clasificacion, detalle).
+// 2. Usa el menú ⋮ > "Obtener enlace para completar previamente" para descubrir
+//    el "entry.XXXXXXXXX" de cada campo (queda en la URL que te genera).
+// 3. Reemplaza los valores de abajo con los tuyos.
+// 4. En el Sheet de respuestas: Herramientas > Reglas de notificación >
+//    "Avísame por correo" para recibir un email por cada evaluación.
+// 5. IMPORTANTE: haz una prueba real antes de repartir el examen y confirma
+//    que la fila aparece en tu hoja de cálculo.
+const CONFIG = {
+  GOOGLE_FORM_ACTION: "https://docs.google.com/forms/d/1v4o_5aqIFmWGul5qGUurLobDnWTd_7GtanpxTDH9GoY/formResponse",
+  ENTRY: {
+    nombre: "entry.225107077",
+    cedula: "entry.1168538204",
+    vehiculo: "entry.469691334",
+    fecha: "entry.1956916289",
+    puntaje: "entry.236572674",
+    clasificacion: "entry.1689011143",
+    detalle: "entry.1956925959"
+  }
+};
+
+let lastPayload = null;
+
+function buildPayload(){
+  let totalScore = 0;
+  const sectionResults = SCORED_SECTIONS.map(sec => ({ name: sec.name, correct: 0, total: sec.questions.length }));
+  let qGlobalIndex = 0;
+  const detailLines = [];
+  const letters = ["A","B","C","D"];
+
+  SCORED_SECTIONS.forEach((sec, sIdx) => {
+    sec.questions.forEach((q) => {
+      const given = state.answers[qGlobalIndex];
+      const isCorrect = given === q.correct;
+      if (isCorrect){ totalScore += PTS_PER_Q; sectionResults[sIdx].correct++; }
+      detailLines.push(
+        `${qGlobalIndex+1}) ${isCorrect ? 'OK' : 'X'} — respondió ${given !== null ? letters[given] : '—'}` +
+        `${isCorrect ? '' : ' (correcta: ' + letters[q.correct] + ')'}`
+      );
+      qGlobalIndex++;
+    });
+  });
+
+  totalScore = Math.round(totalScore * 10) / 10;
+  const clasif = CLASIFICACION(totalScore);
+  const seccionesTxt = sectionResults.map(sr => `${sr.name}: ${sr.correct}/${sr.total}`).join(" | ");
+  const percTxt = `Autopercepción: ${state.percepcion}`;
+
+  return {
+    nombre: state.operador.nombre,
+    cedula: state.operador.cedula,
+    vehiculo: state.operador.vehiculo,
+    fecha: state.operador.fecha,
+    puntaje: totalScore.toFixed(1),
+    clasificacion: clasif.label,
+    detalle: `${percTxt} || ${seccionesTxt} || ${detailLines.join(" ; ")}`
+  };
+}
+
+function submitEvaluacion(){
+  lastPayload = buildPayload();
+
+  const body = new URLSearchParams();
+  body.append(CONFIG.ENTRY.nombre, lastPayload.nombre);
+  body.append(CONFIG.ENTRY.cedula, lastPayload.cedula);
+  body.append(CONFIG.ENTRY.vehiculo, lastPayload.vehiculo);
+  body.append(CONFIG.ENTRY.fecha, lastPayload.fecha);
+  body.append(CONFIG.ENTRY.puntaje, lastPayload.puntaje);
+  body.append(CONFIG.ENTRY.clasificacion, lastPayload.clasificacion);
+  body.append(CONFIG.ENTRY.detalle, lastPayload.detalle);
+
+  fetch(CONFIG.GOOGLE_FORM_ACTION, {
+    method: "POST",
+    mode: "no-cors",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString()
+  }).then(() => {
+    $("doneMsg").textContent = `Gracias, ${state.operador.nombre.split(" ")[0]}. Tus respuestas fueron registradas correctamente.`;
+    show("screen-done");
+  }).catch(() => {
+    show("screen-error");
+  });
+}
+
+$("btnRetry").addEventListener("click", () => {
+  show("screen-sending");
+  submitEvaluacion();
+});
+
+$("btnRestartOk").addEventListener("click", () => {
+  state = { operador: {}, percepcion: null, quizIndex: 0, answers: new Array(TOTAL_Q).fill(null) };
+  $("opNombre").value = ""; $("opCedula").value = ""; $("opVehiculo").value = "";
+  $("opFecha").value = new Date().toISOString().slice(0,10);
+  document.querySelectorAll("#percPills .pill").forEach(x => x.classList.remove("selected"));
+  $("btnPercNext").disabled = true;
+  show("screen-intro");
+});
+</script>
+</body>
+</html>
